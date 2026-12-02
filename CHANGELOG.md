@@ -10,6 +10,12 @@ El formato de versión utilizado es:
 
 ---
 
+## [1.8.3] - 2026-12-02
+### Changed & Security
+- **Simplificación de Banner y Política de Cookies**: Rediseño de [`CookieConsentBanner.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/CookieConsentBanner.jsx) hacia un formato limpio y directo con botones `Solo esenciales`, `Configurar` y `Aceptar` y soporte completo Modo Claro/Oscuro. Se eliminaron detalles técnicos internos expuestos al usuario (`ciclometrics_auth_token`, `ciclometrics_auth_user`, `ciclometrics_cookie_consent`, `SameSite=Lax`, vigencia de 30 días, `almacenamiento local` y parámetros `scrypt`/16 bytes) tanto en el banner como en [`TermsAndPrivacyModal.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/TermsAndPrivacyModal.jsx), adaptando además el modal legal a Modo Claro y Oscuro.
+
+---
+
 ## [1.8.2] - 2026-12-02
 ### Fixed
 - **Alternancia de Modo Claro / Oscuro en Tailwind CSS v4**: Incorporación de `@custom-variant dark (&:where(.dark, .dark *));` y reglas `color-scheme` en [`frontend/src/index.css`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/index.css) para vincular las clases `dark:*` a la clase `.dark` en `<html>` en lugar de `@media (prefers-color-scheme: dark)`. Además, se corrigió el fondo hardcoded `bg-slate-900` y el contraste en modo claro de los badges de dificultad en [`InteractiveMap.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/InteractiveMap.jsx).
