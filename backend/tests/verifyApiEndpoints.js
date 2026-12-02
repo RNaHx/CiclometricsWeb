@@ -408,6 +408,115 @@ async function runApiIntegrationTests() {
     assert.strictEqual(deleteBikeData.success, true);
     console.log('  [PASS] DELETE /api/bicycles/:id elimina la bicicleta especificada');
 
+    // 13. Modo Invitado: POST /api/routes/calculate sin Authorization, con userId: null y saveRoute: true NO debe persistir
+    const routesBeforeGuest = (await defaultStore.find('routes')).length;
+    const calcGuestRes = await fetch(`${baseUrl}/routes/calculate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: null,
+        saveRoute: true,
+        origen: 'Parque Invitado',
+        destino: 'Mirador Sur',
+        user: {
+          nombre: 'Ciclista Invitado',
+          email: 'invitado@ciclometrics.local',
+          biometria: {
+            peso: 70,
+            altura: 175,
+            edad: 30,
+            genero: 'masculino',
+            nivel: 'intermedio'
+          }
+        },
+        bicycle: {
+          tipo: 'ruta',
+          peso: 9.5,
+          rodado: '700c',
+          ancho_neumatico: 28,
+          psi_min: 60,
+          psi_max: 110
+        },
+        points: [
+          { distance: 0, elevation: 500 },
+          { distance: 4000, elevation: 620 },
+          { distance: 8000, elevation: 580 }
+        ]
+      })
+    });
+    const calcGuestData = await calcGuestRes.json();
+    assert.strictEqual(calcGuestRes.status, 200);
+    assert.strictEqual(calcGuestData.success, true);
+    assert.strictEqual(calcGuestData.data.userId, null);
+    assert(!calcGuestData.data?.id, 'La ruta de invitado no debe devolver id persistido');
+    assert.strictEqual(calcGuestData.data.distancia_km, 8);
+    assert(calcGuestData.data.kcal_quemadas > 0, 'kCal debe ser calculada para invitado');
+    assert(calcGuestData.data.tiempo_estimado_min > 0, 'ETA debe ser calculado para invitado');
+    assert(calcGuestData.data.psi_delantero_recomendado > 0, 'PSI delantero recomendado para invitado');
+    assert(calcGuestData.data.psi_trasero_recomendado > 0, 'PSI trasero recomendado para invitado');
+    const routesAfterGuest = (await defaultStore.find('routes')).length;
+    assert.strictEqual(routesAfterGuest, routesBeforeGuest, 'Modo Invitado NO debe insertar registros en la colección routes');
+    console.log('  [PASS] Modo Invitado: POST /api/routes/calculate calcula métricas con userId: null y sin persistencia en routes');
+
+    // 14. Modo Invitado: POST /api/bicycles sin token/userId y con userId: 'default-cyclist' debe rechazar con 401
+    const bikesBeforeGuest = (await defaultStore.find('bicycles')).length;
+    const guestBikePayload = {
+      nombre: 'Bici Invitado',
+      tipo: 'ruta',
+      peso: 9.5,
+      rodado: '700c',
+      ancho_neumatico: 28,
+      psi_min: 60,
+      psi_max: 110
+    };
+
+    const guestBikeNoAuthRes = await fetch(`${baseUrl}/bicycles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(guestBikePayload)
+    });
+    const guestBikeNoAuthData = await guestBikeNoAuthRes.json();
+    assert.strictEqual(guestBikeNoAuthRes.status, 401);
+    assert.strictEqual(guestBikeNoAuthData.success, false);
+
+    const guestBikeDefaultRes = await fetch(`${baseUrl}/bicycles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...guestBikePayload, userId: 'default-cyclist' })
+    });
+    const guestBikeDefaultData = await guestBikeDefaultRes.json();
+    assert.strictEqual(guestBikeDefaultRes.status, 401);
+    assert.strictEqual(guestBikeDefaultData.success, false);
+
+    const bikesAfterGuest = (await defaultStore.find('bicycles')).length;
+    assert.strictEqual(bikesAfterGuest, bikesBeforeGuest, 'Modo Invitado NO debe crear bicicletas');
+    console.log('  [PASS] Modo Invitado: POST /api/bicycles rechaza invitados (sin token y default-cyclist) con 401 Unauthorized');
+
+    // 15. BUG-002: POST /api/routes/calculate debe rechazar con 400 si psi_max <= psi_min
+    const invalidPsiRouteRes = await fetch(`${baseUrl}/routes/calculate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: null,
+        bicycle: {
+          tipo: 'ruta',
+          peso: 9.5,
+          rodado: '700c',
+          ancho_neumatico: 28,
+          psi_min: 90,
+          psi_max: 60
+        },
+        points: [
+          { distance: 0, elevation: 500 },
+          { distance: 2000, elevation: 540 }
+        ]
+      })
+    });
+    const invalidPsiRouteData = await invalidPsiRouteRes.json();
+    assert.strictEqual(invalidPsiRouteRes.status, 400);
+    assert.strictEqual(invalidPsiRouteData.success, false);
+    console.log('  [PASS] POST /api/routes/calculate rechaza rangos PSI inválidos (psi_max <= psi_min) con 400 Bad Request');
+
     console.log('\nTodas las pruebas de integración API finalizaron con éxito.\n');
   } finally {
     // Limpiar datos de prueba creados durante la ejecución

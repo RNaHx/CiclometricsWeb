@@ -541,6 +541,12 @@ export const apiService = {
   },
 
   async createBicycle(bikeData) {
+    if (!bikeData?.userId || bikeData.userId === 'default-cyclist' || String(bikeData.userId).startsWith('guest-')) {
+      const authErr = new Error('Debes iniciar sesión con una cuenta registrada para guardar bicicletas.');
+      authErr.status = 401;
+      throw authErr;
+    }
+
     try {
       const response = await request('/bicycles', {
         method: 'POST',
@@ -555,7 +561,7 @@ export const apiService = {
       }
       return response;
     } catch (error) {
-      if (error.status === 400) throw error;
+      if (error.status === 400 || error.status === 401 || error.status === 403) throw error;
       console.warn('Error al registrar bicicleta en backend, guardando localmente:', error);
       const local = localStorage.getItem(STORAGE_KEY_BIKES);
       const list = local ? JSON.parse(local) : [...FALLBACK_DEFAULT_BIKES];

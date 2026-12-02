@@ -1,7 +1,7 @@
 # 🏛️ CicloMetrics Web — Estado de Arquitectura y Memoria Persistente
 
 > **Documento Vivo de Arquitectura (Inspirado en los principios de memoria persistente de ECC)**  
-> **Última Actualización**: Octubre 2026  
+> **Última Actualización**: Diciembre 2026 (v1.9.0)  
 > **Propósito**: Preservar el contexto arquitectónico, los contratos de API y las invariantes físicas entre sesiones para desarrolladores y agentes autónomos (`orchestrator`, `backend`, `frontend`, `qa`).
 
 ---
@@ -85,9 +85,13 @@ $$\text{kCal} = MET \times (M_{\text{usuario}} + M_{\text{bicicleta}}) \times \D
 | `POST` | `/api/profile` | Crea perfil de usuario y bicicleta inicial | Pública |
 | `GET` | `/api/profile/:id` | Consulta perfil de usuario y bicicletas | Pública / Privada |
 | `GET` | `/api/bicycles` | Lista bicicletas (soporta filtro `?userId=...`) | Pública / Privada |
-| `POST` | `/api/bicycles` | Registra una nueva bicicleta para el usuario | `Bearer <token>` |
+| `POST` | `/api/bicycles` | Registra una nueva bicicleta para el usuario (rechaza `401` si es invitado) | `Bearer <token>` / `userId` registrado |
 | `DELETE` | `/api/bicycles/:id` | Elimina una bicicleta | `Bearer <token>` |
-| `POST` | `/api/routes/calculate` | Ejecuta análisis físico-mecánico completo | Pública / Privada |
+| `POST` | `/api/routes/calculate` | Ejecuta análisis físico-mecánico completo (`saveRoute: false` para invitados) | Pública / Privada |
+
+### Modo Ciclista (Sin Registro / Invitado) vs. Usuario Registrado (Casos de Uso)
+- **Ciclista (Sin Registro)**: Accede directamente a la plataforma sin bloqueo inicial de autenticación para ejecutar **CU-01** (Cálculo de Rutas kCal/ETA/PSI mediante perfiles genéricos `BIKE_PRESETS` y biometría temporal volátil en RAM), **CU-02** (Altimetría Sincronizada) y **CU-03** (Modo Cockpit Manillar). Nunca escribe en `localStorage`, cookies de sesión ni en MongoDB/JSON (`routeService` bloquea cualquier inserción si no hay un `userId` registrado y `bicycleController.createBicycle` responde `401 Unauthorized`).
+- **Usuario Registrado**: Desbloquea persistencia completa para **CU-04** (Perfil Biométrico guardado), **CU-05** (Garaje Multi-Bicicleta CRUD) y **CU-06** (Auth & Recuperación OTP vía Resend).
 
 ---
 

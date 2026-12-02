@@ -38,7 +38,15 @@ async function getBicycles(req, res) {
 async function createBicycle(req, res) {
   try {
     const payload = req.body || {};
-    const userId = payload.userId || extractUserIdFromRequest(req);
+    const authUserId = extractUserIdFromRequest(req);
+    const userId = authUserId || payload.userId;
+
+    if (!userId || userId === 'default-cyclist' || String(userId).startsWith('guest-')) {
+      return res.status(401).json({
+        success: false,
+        error: 'Debes iniciar sesión con una cuenta registrada para guardar bicicletas en tu garaje.'
+      });
+    }
 
     const validation = validateBicycle({
       ...payload,

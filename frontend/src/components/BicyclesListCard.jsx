@@ -1,12 +1,14 @@
 import React from 'react';
-import { Bike, Plus, Trash2, Shield } from 'lucide-react';
+import { Bike, Plus, Trash2, Lock } from 'lucide-react';
 
 function BicyclesListCard({
   bicycles = [],
   selectedBikeId,
   onSelectBike,
   onOpenAddModal,
-  onDeleteBike
+  onDeleteBike,
+  isGuest = false,
+  onOpenAuth
 }) {
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-lg transition-colors">
@@ -21,18 +23,58 @@ function BicyclesListCard({
             Mis Bicicletas
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={onOpenAddModal}
-          className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 transition-all"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>+ REGISTRAR</span>
-        </button>
+        {!isGuest && (
+          <button
+            type="button"
+            onClick={onOpenAddModal}
+            className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 transition-all"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>+ REGISTRAR</span>
+          </button>
+        )}
       </div>
 
-      {/* Lista de bicicletas del usuario */}
-      {bicycles.length === 0 ? (
+      {/* Vista restringida para Modo Invitado o Lista de bicicletas del usuario */}
+      {isGuest ? (
+        <div className="py-5 px-3 text-center rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700/80 space-y-3">
+          <div className="w-11 h-11 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 relative">
+            <Bike className="w-5 h-5" />
+            <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shadow-sm">
+              <Lock className="w-2.5 h-2.5 text-amber-500" />
+            </span>
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+              Garaje Personal (Solo cuentas registradas)
+            </h3>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+              En Modo Invitado las simulaciones usan bicicletas genéricas de referencia y no se guardan datos personales.
+            </p>
+          </div>
+          <div className="pt-1 flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                onOpenAuth?.(
+                  'register',
+                  'Crea una cuenta gratuita para registrar y guardar tus bicicletas en tu garaje personal.'
+                )
+              }
+              className="w-full py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold shadow-md shadow-emerald-500/20 transition-all"
+            >
+              Crear cuenta para guardar bicicletas
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenAuth?.('login')}
+              className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline transition-colors"
+            >
+              Ya tengo cuenta
+            </button>
+          </div>
+        </div>
+      ) : bicycles.length === 0 ? (
         <div className="py-6 text-center text-xs text-slate-400">
           <Bike className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-700 mb-2" />
           <p>No tienes bicicletas registradas.</p>

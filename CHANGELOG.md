@@ -10,6 +10,13 @@ El formato de versión utilizado es:
 
 ---
 
+## [1.9.0] - 2026-12-02
+### Added
+- **Modo Ciclista (Sin Registro / Invitado) sin Persistencia**: Habilitación completa del acceso directo sin bloqueo para usuarios no registrados en [`App.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/App.jsx), [`Navbar.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/Navbar.jsx) y [`AuthModal.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/AuthModal.jsx), permitiendo ejecutar los casos de uso **CU-01** (cálculo de rutas kCal/ETA/PSI mediante bicicletas de referencia y biometría temporal volátil en RAM), **CU-02** (altimetría sincronizada) y **CU-03** (Modo Cockpit Manillar).
+- **Resguardo de No-Persistencia para Invitados (CU-04 / CU-05)**: Vista informativa de garaje bloqueado en [`BicyclesListCard.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/BicyclesListCard.jsx), banner temporal en [`ProfileModal.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/ProfileModal.jsx), omisión garantizada de guardado en [`routeService.js`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/backend/src/services/routeService.js) y rechazo `401 Unauthorized` en [`bicycleController.js`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/backend/src/controllers/bicycleController.js) para peticiones sin cuenta registrada, verificado con nuevas pruebas en [`verifyApiEndpoints.js`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/backend/tests/verifyApiEndpoints.js).
+
+---
+
 ## [1.8.3] - 2026-12-02
 ### Changed & Security
 - **Simplificación de Banner y Política de Cookies**: Rediseño de [`CookieConsentBanner.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/CookieConsentBanner.jsx) hacia un formato limpio y directo con botones `Solo esenciales`, `Configurar` y `Aceptar` y soporte completo Modo Claro/Oscuro. Se eliminaron detalles técnicos internos expuestos al usuario (`ciclometrics_auth_token`, `ciclometrics_auth_user`, `ciclometrics_cookie_consent`, `SameSite=Lax`, vigencia de 30 días, `almacenamiento local` y parámetros `scrypt`/16 bytes) tanto en el banner como en [`TermsAndPrivacyModal.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/TermsAndPrivacyModal.jsx), adaptando además el modal legal a Modo Claro y Oscuro.
