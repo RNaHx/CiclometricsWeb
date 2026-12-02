@@ -1,4 +1,13 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
 @import "leaflet/dist/leaflet.css";
 
 /* Estilos de personalización para mapas Leaflet y HUD ciclista */
