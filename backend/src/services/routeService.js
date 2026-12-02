@@ -25,11 +25,13 @@ class RouteService {
       saveRoute = false
     } = payload;
 
+    const isGuestUser = !userId || userId === 'default-cyclist' || String(userId).startsWith('guest-');
+
     let targetUser = inlineUser;
     let targetBicycle = inlineBicycle;
 
-    // Si viene userId, intentar resolver desde el almacén
-    if (userId) {
+    // Si viene userId registrado, intentar resolver desde el almacén
+    if (userId && !isGuestUser) {
       const profile = await profileService.getProfile(userId);
       if (profile) {
         targetUser = targetUser || profile.user;
@@ -62,6 +64,15 @@ class RouteService {
         psi_max: 110
       };
     } else {
+      if (targetBicycle.psi_min !== undefined && targetBicycle.psi_max !== undefined) {
+        const psiMin = Number(targetBicycle.psi_min);
+        const psiMax = Number(targetBicycle.psi_max);
+        if (!Number.isFinite(psiMin) || !Number.isFinite(psiMax) || psiMax <= psiMin) {
+          const err = new Error('La presión máxima (psi_max) debe ser mayor que la presión mínima (psi_min).');
+          err.status = 400;
+          throw err;
+        }
+      }
       const bikeVal = validateBicycle(targetBicycle);
       if (bikeVal.isValid) {
         targetBicycle = bikeVal.sanitized;
@@ -79,16 +90,19 @@ class RouteService {
     });
 
     const routeRecord = {
-      userId: userId || null,
+      userId: isGuestUser ? null : userId,
       ...analysis
     };
 
-    if (saveRoute) {
+    if (saveRoute && !isGuestUser) {
       const saved = await this.store.insert('routes', routeRecord);
       return saved;
     }
 
-    return routeRecord;
+    return {
+      ...routeRecord,
+      persisted: false
+    };
   }
 
   async getRouteById(routeId) {

@@ -9,7 +9,7 @@ import PredictiveHud from './components/PredictiveHud';
 import ErrorBoundary from './components/ErrorBoundary';
 import CookieConsentBanner from './components/CookieConsentBanner';
 import apiService from './services/api';
-import { PRESET_ROUTES } from './data/presetRoutes';
+import { PRESET_ROUTES, BIKE_PRESETS } from './data/presetRoutes';
 import OPTIMAL_ROUTE_VARAS_CRISTOBAL from './data/optimalRouteVarasCristobal.json';
 import { SlidersHorizontal, Zap, RotateCcw, MapPin, Compass, AlertTriangle, X } from 'lucide-react';
 import { evaluateRouteRMCoverage } from './utils/rmCoverage';
@@ -65,11 +65,38 @@ export default function App() {
     setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
 
-  // 2. SESIÓN DE USUARIO AUTENTICADO Y CONSENTIMIENTO DE COOKIES
+  // 2. SESIÓN DE USUARIO AUTENTICADO, MODO INVITADO Y CONSENTIMIENTO DE COOKIES
   const [currentUser, setCurrentUser] = useState(() => {
     const session = apiService.getSession();
     return session?.user || null;
   });
+
+  const isGuest = !currentUser;
+
+  // Estado del modal de autenticación bajo demanda
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authInitialTab, setAuthInitialTab] = useState('login');
+  const [authContextMessage, setAuthContextMessage] = useState('');
+
+  const openAuthModal = useCallback((tab = 'login', message = '') => {
+    setAuthInitialTab(tab);
+    setAuthContextMessage(message);
+    setIsAuthModalOpen(true);
+  }, []);
+
+  // Estado volátil en memoria RAM exclusivo para Modo Invitado (sin persistencia)
+  const guestBikes = useMemo(
+    () =>
+      Object.entries(BIKE_PRESETS).map(([key, preset]) => ({
+        id: 'guest-preset-' + key,
+        ...preset,
+        isPreset: true
+      })),
+    []
+  );
+  const [guestUser, setGuestUser] = useState(DEFAULT_USER);
+  const [guestSelectedBikeId, setGuestSelectedBikeId] = useState('guest-preset-mtb');
+  const [guestCustomBike, setGuestCustomBike] = useState(null);
 
   const [cookieConsent, setCookieConsent] = useState(() => {
     const session = apiService.getSession();
@@ -163,18 +190,36 @@ export default function App() {
     }
   };
 
+  const displayedBicycles = useMemo(() => {
+    if (!isGuest) return bicycles;
+    return guestCustomBike ? [guestCustomBike, ...guestBikes] : guestBikes;
+  }, [isGuest, guestCustomBike, guestBikes, bicycles]);
+
   const activeBike = useMemo(() => {
+    if (isGuest) {
+      if (guestSelectedBikeId === 'guest-custom' && guestCustomBike) {
+        return guestCustomBike;
+      }
+      return displayedBicycles.find(b => b.id === guestSelectedBikeId) || guestBikes[0] || null;
+    }
     return bicycles.find(b => b.id === selectedBikeId) || bicycles[0] || null;
-  }, [bicycles, selectedBikeId]);
+  }, [isGuest, guestSelectedBikeId, guestCustomBike, displayedBicycles, guestBikes, bicycles, selectedBikeId]);
 
   // 5. PERFIL DEPORTIVO Y BIOMÉTRICO ACTIVO
   const activeProfile = useMemo(() => {
+    if (isGuest) {
+      return {
+        userId: null,
+        user: guestUser,
+        bicycle: activeBike
+      };
+    }
     return {
-      userId: currentUser?.id || DEFAULT_USER.id,
-      user: currentUser || DEFAULT_USER,
+      userId: currentUser.id,
+      user: currentUser,
       bicycle: activeBike
     };
-  }, [currentUser, activeBike]);
+  }, [isGuest, guestUser, currentUser, activeBike]);
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCockpitMode, setIsCockpitMode] = useState(false);
@@ -210,8 +255,15 @@ export default function App() {
 
     const routeId = routeObj.id || routeObj.name || `${routeObj.origen || ''}_${routeObj.destino || ''}`;
     const bikeId = userProf?.bicycle?.id || 'nobike';
+    const bikeType = userProf?.bicycle?.tipo || 'ruta';
+    const bikeWheel = userProf?.bicycle?.rodado || '700c';
     const weight = userProf?.user?.biometria?.peso ?? userProf?.user?.peso ?? 75;
-    const cacheKey = `${routeId}_${bikeId}_${weight}`;
+    const riderLevel = userProf?.user?.biometria?.nivel || 'intermedio';
+    const bikeWeight = userProf?.bicycle?.peso ?? 10;
+    const tireWidth = userProf?.bicycle?.ancho_neumatico ?? 60;
+    const psiMin = userProf?.bicycle?.psi_min ?? 30;
+    const psiMax = userProf?.bicycle?.psi_max ?? 70;
+    const cacheKey = `${routeId}_${bikeId}_${bikeType}_${bikeWheel}_${weight}_${riderLevel}_${bikeWeight}_${tireWidth}_${psiMin}_${psiMax}`;
 
     // Respuesta instantánea si ya fue calculada previamente
     if (routeCalculationCache.current.has(cacheKey)) {
@@ -224,14 +276,15 @@ export default function App() {
     setIsCalculating(true);
     setCalcError(null);
 
+    const isAuthenticated = Boolean(userProf?.userId);
     const payload = {
-      userId: userProf?.userId,
+      userId: isAuthenticated ? userProf.userId : null,
       user: userProf?.user,
       bicycle: userProf?.bicycle,
       origen: routeObj.origen || routeObj.name,
       destino: routeObj.destino || 'Destino',
       points: routeObj.points,
-      saveRoute: true
+      saveRoute: isAuthenticated
     };
 
     try {
@@ -724,8 +777,29 @@ export default function App() {
     setIsCalculating(false);
   };
 
-  // Manejador de guardado de perfil biométrico (persiste en MongoDB vía POST /api/profile)
+  // Manejador de guardado de perfil biométrico (persiste en MongoDB si autenticado; volátil en RAM si invitado)
   const handleSaveProfile = async (newProfileData) => {
+    if (!currentUser) {
+      if (newProfileData?.user) {
+        setGuestUser((prev) => ({
+          ...prev,
+          ...newProfileData.user,
+          id: null,
+          nombre: 'Ciclista Invitado'
+        }));
+      }
+      if (newProfileData?.bicycle) {
+        setGuestCustomBike({
+          ...newProfileData.bicycle,
+          id: 'guest-custom',
+          nombre: newProfileData.bicycle.nombre || 'Bici Simulada (Temporal)',
+          isPreset: false
+        });
+        setGuestSelectedBikeId('guest-custom');
+      }
+      return newProfileData;
+    }
+
     try {
       const res = await apiService.saveProfile(newProfileData);
       const savedData = res?.data || res?.profile;
@@ -753,6 +827,8 @@ export default function App() {
     const detectedConsent = apiService.getCookieConsent(user);
     setCookieConsent(detectedConsent);
     setCurrentUser(user);
+    setIsAuthModalOpen(false);
+    setAuthContextMessage('');
     if (token) {
       apiService.saveSession(token, user);
     }
@@ -781,11 +857,12 @@ export default function App() {
     apiService.clearSession();
     setCurrentUser(null);
     setCookieConsent(null);
-    setSelectedRoute(null);
-    setCalculationData(null);
     setRmCoverageAlert(null);
     setBicycles([]);
     setSelectedBikeId(null);
+    setGuestUser(DEFAULT_USER);
+    setGuestCustomBike(null);
+    setGuestSelectedBikeId('guest-preset-mtb');
   }, []);
 
   const handleSelectRoute = useCallback((route) => {
@@ -819,12 +896,23 @@ export default function App() {
 
   const handleSelectBike = useCallback((bikeOrId) => {
     const id = typeof bikeOrId === 'object' && bikeOrId !== null ? bikeOrId.id : bikeOrId;
+    if (isGuest) {
+      setGuestSelectedBikeId(id);
+      if (id && id !== 'guest-custom') {
+        setGuestCustomBike(null);
+      }
+      return;
+    }
     setSelectedBikeId(id);
-  }, []);
+  }, [isGuest]);
 
   const handleOpenAddModal = useCallback(() => {
+    if (isGuest) {
+      openAuthModal('register', 'Crea una cuenta gratuita para registrar y guardar tus bicicletas en tu garaje personal.');
+      return;
+    }
     setIsAddBikeModalOpen(true);
-  }, []);
+  }, [isGuest, openAuthModal]);
 
   const handleCloseAddModal = useCallback(() => {
     setIsAddBikeModalOpen(false);
@@ -863,12 +951,19 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-200 flex flex-col font-sans">
       
-      {/* 1. MODAL DE AUTENTICACIÓN (Si no hay sesión activa - Imagen 1) */}
-      {!currentUser && (
-        <Suspense fallback={null}>
-          <AuthModal onAuthSuccess={handleAuthSuccess} />
-        </Suspense>
-      )}
+      {/* 1. MODAL DE AUTENTICACIÓN BAJO DEMANDA */}
+      <Suspense fallback={null}>
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setAuthContextMessage('');
+          }}
+          initialTab={authInitialTab}
+          contextMessage={authContextMessage}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      </Suspense>
 
       {/* 2. NAVBAR SUPERIOR (Imagen 2) */}
       <Navbar
@@ -881,6 +976,8 @@ export default function App() {
         isCockpitMode={isCockpitMode}
         onToggleCockpit={handleToggleCockpit}
         onLogout={handleLogout}
+        isGuest={isGuest}
+        onOpenAuth={openAuthModal}
       />
 
       {/* 3. CONTENIDO PRINCIPAL: ESTRUCTURA DE 2 COLUMNAS (Imágenes 3, 4, 5 y 6) */}
@@ -943,21 +1040,25 @@ export default function App() {
             
             {/* Tarjeta 1: Planificar Nueva Ruta */}
             <RoutePlanningCard
-              bicycles={bicycles}
-              selectedBikeId={selectedBikeId}
+              bicycles={displayedBicycles}
+              selectedBikeId={isGuest ? guestSelectedBikeId : selectedBikeId}
               onSelectBikeId={handleSelectBike}
               onCalculateRoute={handleCalculateRoutePlan}
               isCalculating={isCalculating}
               onOpenAddBikeModal={handleOpenAddModal}
+              isGuest={isGuest}
+              onOpenAuth={openAuthModal}
             />
 
             {/* Tarjeta 2: Mis Bicicletas */}
             <BicyclesListCard
-              bicycles={bicycles}
-              selectedBikeId={selectedBikeId}
+              bicycles={displayedBicycles}
+              selectedBikeId={isGuest ? guestSelectedBikeId : selectedBikeId}
               onSelectBike={handleSelectBike}
               onOpenAddModal={handleOpenAddModal}
               onDeleteBike={handleDeleteBicycle}
+              isGuest={isGuest}
+              onOpenAuth={openAuthModal}
             />
 
           </aside>
@@ -1136,6 +1237,8 @@ export default function App() {
             profile={activeProfile}
             onSaveProfile={handleSaveProfile}
             isSaving={false}
+            isGuest={isGuest}
+            onOpenAuth={openAuthModal}
           />
         )}
       </Suspense>

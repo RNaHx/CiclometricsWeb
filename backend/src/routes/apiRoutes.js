@@ -37,7 +37,7 @@ router.get('/health', async (req, res) => {
   res.json({
     status: 'ok',
     service: 'CicloMetrics Backend API',
-    version: '1.8.3',
+    version: '1.9.0',
     storage: defaultStore.getEngineInfo(),
     email: {
       provider: 'Resend',

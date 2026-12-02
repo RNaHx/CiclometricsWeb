@@ -15,7 +15,8 @@ import {
   Check,
   ShieldCheck,
   Clock,
-  RotateCcw
+  RotateCcw,
+  X
 } from 'lucide-react';
 import apiService from '../services/api';
 import TermsAndPrivacyModal from './TermsAndPrivacyModal';
@@ -70,8 +71,14 @@ function getHoldToRevealProps(setVisible) {
   };
 }
 
-export default function AuthModal({ onAuthSuccess }) {
-  const [activeTab, setActiveTab] = useState('login'); // 'login' | 'register' | 'recover'
+export default function AuthModal({
+  isOpen = true,
+  onClose,
+  initialTab = 'login',
+  contextMessage = '',
+  onAuthSuccess
+}) {
+  const [activeTab, setActiveTab] = useState(initialTab); // 'login' | 'register' | 'recover'
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -172,9 +179,31 @@ export default function AuthModal({ onAuthSuccess }) {
     };
   }, [activeTab]);
 
+  // Sincronizar pestaña inicial al abrir el modal bajo demanda
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab || 'login');
+      setErrorMessage('');
+      setSuccessMessage('');
+      setRecoverStep(1);
+    }
+  }, [isOpen, initialTab]);
+
+  // Cerrar con tecla Escape cuando sea un modal descartable
+  useEffect(() => {
+    if (!isOpen || !onClose) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isTermsModalOpen) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, isTermsModalOpen]);
+
   // Temporizador para expiración de código OTP (15 min) y enfriamiento de reenvío (60 seg)
   useEffect(() => {
-    if (activeTab !== 'recover' || recoverStep !== 2) return;
+    if (!isOpen || activeTab !== 'recover' || recoverStep !== 2) return;
 
     const interval = setInterval(() => {
       setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
@@ -182,7 +211,7 @@ export default function AuthModal({ onAuthSuccess }) {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [activeTab, recoverStep]);
+  }, [isOpen, activeTab, recoverStep]);
 
   const formatTimer = (totalSeconds) => {
     const mins = Math.floor(totalSeconds / 60);
@@ -427,6 +456,8 @@ export default function AuthModal({ onAuthSuccess }) {
     </ul>
   );
 
+  if (!isOpen) return null;
+
   return (
     <div
       ref={modalContainerRef}
@@ -434,6 +465,19 @@ export default function AuthModal({ onAuthSuccess }) {
     >
       <div className="relative w-full max-w-md my-6 bg-[#0b1320] border border-slate-800 rounded-3xl shadow-2xl shadow-emerald-500/10 overflow-hidden text-slate-100">
         
+        {/* Botón cerrar (X) cuando el modal es descartable */}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar ventana de autenticación"
+            title="Cerrar (Esc)"
+            className="absolute top-4 right-4 z-20 p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+
         {/* Glow de fondo decorativo */}
         <div className="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none" />
@@ -452,6 +496,17 @@ export default function AuthModal({ onAuthSuccess }) {
               Plataforma predictiva de rendimiento ciclista basada en biometría y topografía
             </p>
           </div>
+
+          {/* Recuadro informativo contextual si se abrió desde una acción protegida */}
+          {contextMessage && (
+            <div
+              role="status"
+              className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex items-start gap-2.5 leading-relaxed"
+            >
+              <Sparkles className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
+              <span>{contextMessage}</span>
+            </div>
+          )}
 
           {/* Selector de Pestañas: [Iniciar Sesión] | [Registrarse] */}
           {activeTab !== 'recover' ? (
@@ -1152,6 +1207,19 @@ export default function AuthModal({ onAuthSuccess }) {
                   </button>
                 </form>
               )}
+            </div>
+          )}
+
+          {/* Opción discreta para continuar sin cuenta en Modo Ciclista */}
+          {onClose && (
+            <div className="mt-4 pt-3 border-t border-slate-800/70 text-center">
+              <button
+                type="button"
+                onClick={onClose}
+                className="text-[11px] font-medium text-slate-400 hover:text-emerald-400 transition-colors"
+              >
+                Continuar sin cuenta (Modo Ciclista)
+              </button>
             </div>
           )}
 

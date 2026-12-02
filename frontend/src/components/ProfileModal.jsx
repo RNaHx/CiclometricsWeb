@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   User, 
@@ -10,25 +10,18 @@ import {
   Save, 
   Check, 
   Info,
-  ShieldCheck,
+  AlertCircle,
   Sparkles
 } from 'lucide-react';
 import { BIKE_PRESETS } from '../data/presetRoutes';
 
-export default function ProfileModal({
-  isOpen,
-  onClose,
-  profile,
-  onSaveProfile,
-  isSaving
-}) {
-  // Estado local para edición
-  const [formData, setFormData] = useState({
-    userId: profile?.userId || profile?.user?.id || null,
+function buildFormDataFromProfile(profile, isGuest) {
+  return {
+    userId: isGuest ? null : (profile?.userId || profile?.user?.id || null),
     user: {
-      id: profile?.user?.id || null,
-      nombre: profile?.user?.nombre || 'Ciclista Activo',
-      email: profile?.user?.email || 'ciclista@ciclometrics.cl',
+      id: isGuest ? null : (profile?.user?.id || null),
+      nombre: isGuest ? 'Ciclista Invitado' : (profile?.user?.nombre || 'Ciclista Activo'),
+      email: isGuest ? '' : (profile?.user?.email || 'ciclista@ciclometrics.cl'),
       biometria: {
         peso: profile?.user?.biometria?.peso ?? 70,
         altura: profile?.user?.biometria?.altura ?? 175,
@@ -47,9 +40,31 @@ export default function ProfileModal({
       psi_min: profile?.bicycle?.psi_min ?? 75,
       psi_max: profile?.bicycle?.psi_max ?? 120
     }
-  });
+  };
+}
+
+export default function ProfileModal({
+  isOpen,
+  onClose,
+  profile,
+  onSaveProfile,
+  isSaving,
+  isGuest = false,
+  onOpenAuth
+}) {
+  // Estado local para edición
+  const [formData, setFormData] = useState(() => buildFormDataFromProfile(profile, isGuest));
 
   const [saveSuccessMessage, setSaveSuccessMessage] = useState(null);
+  const [validationError, setValidationError] = useState(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setFormData(buildFormDataFromProfile(profile, isGuest));
+      setSaveSuccessMessage(null);
+      setValidationError(null);
+    }
+  }, [isOpen, profile, isGuest]);
 
   if (!isOpen) return null;
 
@@ -57,9 +72,12 @@ export default function ProfileModal({
   const handleApplyBikePreset = (presetKey) => {
     const preset = BIKE_PRESETS[presetKey];
     if (!preset) return;
+    setValidationError(null);
     setFormData(prev => ({
       ...prev,
       bicycle: {
+        ...prev.bicycle,
+        nombre: preset.nombre || prev.bicycle.nombre,
         tipo: preset.tipo,
         peso: preset.peso,
         rodado: preset.rodado,
@@ -71,6 +89,7 @@ export default function ProfileModal({
   };
 
   const handleUserChange = (field, value) => {
+    setValidationError(null);
     setFormData(prev => ({
       ...prev,
       user: {
@@ -81,6 +100,7 @@ export default function ProfileModal({
   };
 
   const handleBiometriaChange = (field, value) => {
+    setValidationError(null);
     const numValue = field === 'genero' ? value : parseFloat(value) || 0;
     setFormData(prev => ({
       ...prev,
@@ -95,6 +115,7 @@ export default function ProfileModal({
   };
 
   const handleBicycleChange = (field, value) => {
+    setValidationError(null);
     const isNum = ['peso', 'ancho_neumatico', 'psi_min', 'psi_max'].includes(field);
     const parsedValue = isNum ? parseFloat(value) || 0 : value;
     setFormData(prev => ({
@@ -108,15 +129,63 @@ export default function ProfileModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setValidationError(null);
+
+    const pesoUsuarioNum = Number(formData.user.biometria.peso);
+    const alturaNum = Number(formData.user.biometria.altura);
+    const edadNum = Number(formData.user.biometria.edad);
+    const pesoBiciNum = Number(formData.bicycle.peso);
+    const anchoNum = Number(formData.bicycle.ancho_neumatico);
+    const psiMinNum = Number(formData.bicycle.psi_min);
+    const psiMaxNum = Number(formData.bicycle.psi_max);
+
+    if (!Number.isFinite(pesoUsuarioNum) || pesoUsuarioNum < 30 || pesoUsuarioNum > 250) {
+      setValidationError('El peso corporal debe estar entre 30 kg y 250 kg.');
+      return;
+    }
+    if (!Number.isFinite(alturaNum) || alturaNum < 120 || alturaNum > 220) {
+      setValidationError('La altura del ciclista debe estar entre 120 cm y 220 cm.');
+      return;
+    }
+    if (!Number.isFinite(edadNum) || edadNum < 14 || edadNum > 99) {
+      setValidationError('La edad del ciclista debe estar entre 14 y 99 años.');
+      return;
+    }
+    if (!Number.isFinite(pesoBiciNum) || pesoBiciNum < 4 || pesoBiciNum > 40) {
+      setValidationError('El peso de la bicicleta debe estar entre 4 kg y 40 kg.');
+      return;
+    }
+    if (!Number.isFinite(anchoNum) || anchoNum < 18 || anchoNum > 80) {
+      setValidationError('El ancho de cubierta debe estar entre 18 mm y 80 mm.');
+      return;
+    }
+    if (
+      !Number.isFinite(psiMinNum) ||
+      !Number.isFinite(psiMaxNum) ||
+      psiMinNum < 15 ||
+      psiMinNum > 100 ||
+      psiMaxNum < 30 ||
+      psiMaxNum > 140 ||
+      psiMaxNum <= psiMinNum
+    ) {
+      setValidationError('El PSI máximo debe ser mayor que el PSI mínimo (y dentro de rangos válidos).');
+      return;
+    }
+
     try {
-      const result = await onSaveProfile(formData);
-      setSaveSuccessMessage('¡Perfil guardado y sincronizado exitosamente con el sistema!');
+      await onSaveProfile(formData);
+      setSaveSuccessMessage(
+        isGuest
+          ? '¡Parámetros aplicados a la simulación actual (sin guardar)!'
+          : '¡Perfil guardado y sincronizado exitosamente con el sistema!'
+      );
       setTimeout(() => {
         setSaveSuccessMessage(null);
         onClose();
       }, 1200);
     } catch (err) {
       console.error('Error al guardar perfil:', err);
+      setValidationError(err?.message || 'No fue posible aplicar el perfil.');
     }
   };
 
@@ -168,6 +237,39 @@ export default function ProfileModal({
 
         <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
           
+          {/* Alerta de validación */}
+          {validationError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 font-medium"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-500 flex-shrink-0" />
+              <span>{validationError}</span>
+            </div>
+          )}
+
+          {/* Banner informativo en Modo Invitado */}
+          {isGuest && (
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-start gap-2">
+                <Info className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong className="font-bold">Modo Invitado (solo simulación temporal):</strong> estos ajustes no se guardarán al cerrar o recargar la página.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAuth?.('register', 'Crea una cuenta gratuita para guardar tu perfil biométrico y tus bicicletas.');
+                }}
+                className="text-[11px] font-bold text-amber-800 dark:text-amber-300 hover:underline whitespace-nowrap text-left sm:text-right flex-shrink-0"
+              >
+                Crear cuenta para guardar mi perfil
+              </button>
+            </div>
+          )}
+
           {/* SECCIÓN 1: BIOMETRÍA DEL CICLISTA */}
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
@@ -187,9 +289,17 @@ export default function ProfileModal({
                 </label>
                 <input
                   type="text"
-                  value={formData.user.nombre}
-                  onChange={(e) => handleUserChange('nombre', e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  value={isGuest ? 'Ciclista Invitado' : formData.user.nombre}
+                  onChange={(e) => {
+                    if (!isGuest) handleUserChange('nombre', e.target.value);
+                  }}
+                  readOnly={isGuest}
+                  disabled={isGuest}
+                  className={`w-full px-3 py-2 rounded-lg border text-sm focus:outline-none ${
+                    isGuest
+                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 cursor-not-allowed'
+                      : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/80 focus:ring-2 focus:ring-emerald-500'
+                  }`}
                   placeholder="Ej: Carlos Ciclista"
                 />
               </div>
@@ -285,7 +395,7 @@ export default function ProfileModal({
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {Object.entries(BIKE_PRESETS).map(([key, item]) => {
-                  const isSelected = formData.bicycle.tipo.toLowerCase() === key.toLowerCase();
+                  const isSelected = (formData.bicycle.tipo || '').toLowerCase() === item.tipo.toLowerCase();
                   return (
                     <button
                       key={key}
@@ -367,7 +477,7 @@ export default function ProfileModal({
                   <input
                     type="number"
                     min="18"
-                    max="70"
+                    max="80"
                     step="1"
                     value={formData.bicycle.ancho_neumatico}
                     onChange={(e) => handleBicycleChange('ancho_neumatico', e.target.value)}
@@ -450,7 +560,13 @@ export default function ProfileModal({
               className="px-5 py-2 text-sm font-semibold rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white shadow-md shadow-emerald-500/20 flex items-center gap-2 transition-all disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
-              <span>{isSaving ? 'Guardando en API...' : 'Guardar y Aplicar Perfil'}</span>
+              <span>
+                {isSaving
+                  ? 'Guardando en API...'
+                  : isGuest
+                  ? 'Aplicar a simulación'
+                  : 'Guardar y Aplicar Perfil'}
+              </span>
             </button>
           </div>
         </form>
