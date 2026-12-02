@@ -774,7 +774,7 @@ function InteractiveMap({
   const shouldApplyDarkTilesFilter = theme === 'dark' && activeLayer !== 'satellite';
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 shadow-xl flex flex-col h-[520px]">
+    <div className="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 shadow-xl flex flex-col h-[520px]">
       
       {/* Botón flotante minimalista para restaurar controles cuando la vista está despejada */}
       {isCleanView && (
@@ -813,9 +813,11 @@ function InteractiveMap({
                 >
                   <span>{route.name.split('/')[0]}</span>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded font-normal ${
-                    route.difficulty === 'Exigente' || route.difficulty === 'Muy Difícil'
-                      ? 'bg-rose-500/20 text-rose-300'
-                      : 'bg-emerald-500/20 text-emerald-300'
+                    isSelected
+                      ? 'bg-white/20 text-white'
+                      : route.difficulty === 'Exigente' || route.difficulty === 'Muy Difícil'
+                        ? 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
                   }`}>
                     {route.difficulty}
                   </span>

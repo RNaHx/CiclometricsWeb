@@ -10,6 +10,12 @@ El formato de versión utilizado es:
 
 ---
 
+## [1.8.2] - 2026-12-02
+### Fixed
+- **Alternancia de Modo Claro / Oscuro en Tailwind CSS v4**: Incorporación de `@custom-variant dark (&:where(.dark, .dark *));` y reglas `color-scheme` en [`frontend/src/index.css`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/index.css) para vincular las clases `dark:*` a la clase `.dark` en `<html>` en lugar de `@media (prefers-color-scheme: dark)`. Además, se corrigió el fondo hardcoded `bg-slate-900` y el contraste en modo claro de los badges de dificultad en [`InteractiveMap.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/InteractiveMap.jsx).
+
+---
+
 ## [1.8.1] - 2026-11-26
 ### Fixed
 - **Failover Automático de Teselas Cartográficas**: Incorporación de detección de errores (`tileerror`) y timeouts (`3500 ms`) con caché temporal de disponibilidad (`5 min`) en [`InteractiveMap.jsx`](file:///c:/Users/ricar/OneDrive/Desktop/CiclometricsWeb/frontend/src/components/InteractiveMap.jsx) para activar automáticamente mapas de respaldo (**Esri World Topo + Waymarked Trails Cycling**, **OpenTopoMap** y **OpenStreetMap Standard**) ante caídas del servidor CyclOSM, evitando el mapa en negro al trazar rutas en la vista **Ciclista / Topo**. Además se eliminó la creación duplicada de la capa inicial al montar el mapa y se respetaron proveedores sin subdominios.
